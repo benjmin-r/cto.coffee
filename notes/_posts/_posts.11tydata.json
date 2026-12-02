@@ -1,0 +1,8 @@
+{
+  "_comment": "Managed by the vault sync: notes/_posts/*.md and notes/assets/* are generated, edit them in the vault. Notes join the writing collection (merged list and feed) and the notes collection (/notes). templateEngineOverride md keeps Liquid from parsing note text.",
+  "tags": ["writing", "notes"],
+  "section": "writing",
+  "type": "note",
+  "layout": "post",
+  "templateEngineOverride": "md"
+}

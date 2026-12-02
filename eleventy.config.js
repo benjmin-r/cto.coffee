@@ -32,7 +32,7 @@ export default function (eleventyConfig) {
   eleventyConfig.addFilter("pretty_url", (u) => (u === "/404.html" ? u : String(u).replace(/\.html$/, "")));
 
   // Replaces site.categories.* (newest first, like Jekyll)
-  for (const name of ["episodes", "writing"]) {
+  for (const name of ["episodes", "writing", "notes"]) {
     eleventyConfig.addCollection(name, (api) =>
       api.getFilteredByTag(name).sort((a, b) => b.date - a.date));
   }
@@ -59,6 +59,7 @@ export default function (eleventyConfig) {
 
   // Static files copied as-is (Netlify reads _redirects from the publish dir)
   eleventyConfig.addPassthroughCopy("static");
+  eleventyConfig.addPassthroughCopy("notes/assets"); // images and PDFs copied from the vault by the notes sync
   eleventyConfig.addPassthroughCopy("robots.txt");
   eleventyConfig.addPassthroughCopy("_redirects");
   eleventyConfig.addPassthroughCopy("speaking/**/*.pdf");

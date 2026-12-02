@@ -28,7 +28,22 @@ const redirects = fs.existsSync(path.join(OUT, "_redirects"))
   ? read(path.join(OUT, "_redirects")).split("\n").map((l) => l.trim().split(/\s+/)).filter((p) => p.length >= 2 && !p[0].startsWith("#"))
   : [];
 const redirected = (url) => redirects.some(([from]) => from === url.replace(/\/$/, ""));
-const mdFiles = (dir) => fs.readdirSync(dir).filter((f) => f.endsWith(".md"));
+const mdFiles = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".md")) : []);
+// Tiny front matter reader (enough for title/date/permalink/summary, quoted or plain)
+const frontMatter = (file, key) => {
+  const fm = read(file).match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
+  const v = fm.match(new RegExp(`^${key}:\\s*(.+)$`, "m"))?.[1].trim();
+  return v === undefined ? undefined : v.startsWith('"') ? JSON.parse(v) : v.replace(/^'(.*)'$/, "$1");
+};
+// Articles and notes share the writing list and feed, newest first
+const noteFiles = mdFiles("notes/_posts");
+const writingItems = [
+  ...mdFiles("writing/_posts").map((f) => path.join("writing/_posts", f)),
+  ...noteFiles.map((f) => path.join("notes/_posts", f)),
+]
+  .map((f) => ({ title: frontMatter(f, "title"), date: new Date(frontMatter(f, "date").replace(" ", "T")) }))
+  .sort((a, b) => b.date - a.date);
+const FEED_LIMIT = 10; // writing-feed.xml shows the newest 10
 
 test("every URL that is live today is still served (no URL regressions)", () => {
   assert.deepEqual(expected.urls.filter((u) => !resolveUrl(u)), []);
@@ -100,10 +115,10 @@ test("home page lists 3 newest episodes and 3 newest articles, newest first", ()
   const $ = cheerio.load(read(resolveUrl("/")));
   const rows = $(".posts .post.row");
   assert.equal(rows.length, 6);
-  const titles = rows.map((_, r) => $(r).find(".post-title").text().trim()).get();
+  const titles = rows.map((_, r) => $(r).find(".post-title").contents().not(".note-label").text().trim()).get();
   assert.ok(titles.every(Boolean));
   assert.match(titles[0], /Season 2, Episode 1/);
-  assert.match(titles[3], /Leadership as an Individual Contributor/);
+  assert.deepEqual(titles.slice(3), writingItems.slice(0, 3).map((i) => i.title));
 });
 
 test("episode pages: listen link, reading time, back link; transcripts link back", () => {
@@ -165,11 +180,35 @@ test("podcast feed is valid for podcast apps", () => {
 
 test("writing feed has all articles with full content", () => {
   const $ = cheerio.load(read(path.join(OUT, "writing-feed.xml")), { xmlMode: true });
-  assert.equal($("item").length, mdFiles("writing/_posts").length);
+  assert.equal($("item").length, Math.min(FEED_LIMIT, writingItems.length));
   $("item").each((_, it) => {
-    assert.ok($(it).children("description").text().length > 500, "full text in description");
+    const isNote = $(it).children("guid").text().startsWith("https://cto.coffee/notes/");
+    assert.ok($(it).children("description").text().length > (isNote ? 0 : 500), "full text in description");
     assert.ok(resolveUrl(new URL($(it).children("guid").text()).pathname));
   });
+});
+
+test("notes: slugs carry the date, front matter is complete, listed on /notes and /writing", () => {
+  const SLUG = /^(\d{4}-\d{2}-\d{2})(-[a-z0-9]+)*\.md$/;
+  for (const f of noteFiles) {
+    const file = path.join("notes/_posts", f);
+    const stem = f.replace(/\.md$/, "");
+    assert.match(f, SLUG, `${f}: slug must be YYYY-MM-DD-words`);
+    assert.equal(frontMatter(file, "permalink"), `/notes/${stem}`, `${f}: permalink`);
+    assert.ok(frontMatter(file, "date")?.startsWith(stem.slice(0, 10)), `${f}: date matches the slug`);
+    assert.ok(frontMatter(file, "title") && frontMatter(file, "summary"), `${f}: title and summary`);
+    const $ = cheerio.load(read(resolveUrl(`/notes/${stem}`)));
+    assert.equal($("h1").first().text(), frontMatter(file, "title"), `${f}: title shown`);
+    assert.match($(".post-meta").text(), /Note/, `${f}: note marker`);
+    assert.equal($(".jumpback a").attr("href"), "/writing", `${f}: back link`);
+  }
+  const notes = cheerio.load(read(resolveUrl("/notes")));
+  assert.equal(notes(".posts .post.row").length, noteFiles.length, "/notes lists every note");
+  const writing = cheerio.load(read(resolveUrl("/writing")));
+  assert.equal(writing(".posts .post.row .note-label").length, noteFiles.length, "/writing marks every note");
+  assert.equal(writing(".posts .post.row").length, writingItems.length, "/writing lists articles and notes");
+  const assets = fs.existsSync("notes/assets") ? walk("notes/assets").filter((f) => !path.basename(f).startsWith(".")) : [];
+  for (const f of assets) assert.ok(fs.existsSync(path.join(OUT, f)), `${f} is published`);
 });
 
 test("both feeds are advertised in <head> and in the nav", () => {

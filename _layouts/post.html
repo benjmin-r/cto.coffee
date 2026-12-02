@@ -10,10 +10,11 @@ layout: layout
   <a href='/{{ section }}'>↖︎ Back to list of {{ section }}</a>
 </div>
 
+{% if type == "note" %}<h1>{{ title | escape }}</h1>{% endif %}
 <article class="post-content">
   {{ content }}
 </article>
 
 <div class="mb2 post-meta small">
-  {{ page.date | date: "%b %-d, %Y" }} || {{ minutes }} minute read
+  {% if type == "note" %}Note &middot; {% endif %}{{ page.date | date: "%b %-d, %Y" }} || {{ minutes }} minute read
 </div>

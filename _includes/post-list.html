@@ -4,7 +4,7 @@
 <div class="post-meta three columns">{{ post.date | date: "%b %-d, %Y" }}</div>
 <div class="nine columns">
 <a href="{{ post.url | pretty_url }}" class="post-link">
-<h4 class="post-title">{{ post.data.title | escape }}</h4>
+<h4 class="post-title">{% if post.data.type == "note" %}<span class="note-label">Note</span>{% endif %}{{ post.data.title | escape }}</h4>
 </a>
 <p class="post-summary">
 {{ post.data.summary }}

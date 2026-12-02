@@ -31,3 +31,7 @@ All code in this repository is covered by the MIT License, as described in [LICE
 All content (such as text and audio files) in this repository are Copyright Benjamin Reitzammer, and released under
 [Creative Commons Attribution Share Alike 4.0](https://creativecommons.org/licenses/by-sa/4.0/) (CC-BY-SA-4.0), as
 described in [LICENSE-CONTENT](LICENSE-CONTENT.txt).
+
+### Notes section
+
+`/notes` and the notes in the writing list/feed are generated from an Obsidian folder by `cto-coffee-notes-sync` (in the dotfiles repo, `bin/`). Everything in `notes/_posts/*.md` and `notes/assets/` is written by that script: edit the note in the vault, not here. `notes/index.md` and `notes/_posts/_posts.11tydata.json` are normal source files.
